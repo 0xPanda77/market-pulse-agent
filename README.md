@@ -26,7 +26,7 @@ The **playground UI** shows every tool call the agent made, in order, with argum
 - **Backend:** Next.js API routes, MCP server (TypeScript)
 - **Database:** PostgreSQL (portfolio, watchlist, positions, saved briefings)
 - **LLM:** Llama 3.3 70B via Groq (free tier — 14,400 req/day, no credit card)
-- **AI SDK:** Vercel AI SDK (`@ai-sdk/groq`) — swap to Anthropic/Gemini with one line
+- **AI SDK:** Vercel AI SDK v6 (`@ai-sdk/groq`) — manages the agent loop + tool calling; swap provider with one import change
 
 ## Free APIs
 
@@ -268,18 +268,28 @@ Get real data flowing before building anything else. Throwaway scripts, log raw 
 4. ✅ **Yahoo Finance RSS** — stock news + market headlines
 5. ✅ **Sanity check** — rate limits confirmed, paywalled endpoints identified, caching strategy written
 
-### Phase 2 — Agent Spike (no UI, plain text output)
+### Phase 2 — Agent Spike (no UI, plain text output) ✅
 Validate that the agentic loop actually works — model decides which tools to call, in what order — before building any UI. No persistence, no streaming.
 
-6. Next.js project scaffold + PostgreSQL connection
-7. MCP server with 3 core tools wired to real APIs: `get_stock_quote`, `get_company_news`, `get_company_financials`
-8. Agent route (Vercel AI SDK + Gemini) — plain text response, log tool calls to console
-9. Verify multi-step planning: ask *"Is NVDA expensive vs its peers?"* and confirm the agent chains tools on its own
+6. ✅ **Next.js 15 scaffold** — App Router, TypeScript, Tailwind, `src/` layout
+7. ✅ **3 AI SDK inline tools** (not MCP server yet — that is Phase 3):
+   - `get_stock_quote` — Finnhub `/quote`
+   - `get_company_news` — Finnhub `/company-news`
+   - `get_company_financials` — Alpha Vantage `INCOME_STATEMENT` + `EARNINGS` + `BALANCE_SHEET` (sequential, 1.2s delay between calls)
+8. ✅ **Agent route** `POST /api/agent` — Vercel AI SDK v6 + Groq Llama 3.3 70B (Gemini free tier had quota issues); logs every tool call and result to server console
+9. ✅ **Spike validated** — asked *"Should I be worried about my NVDA position?"*, model autonomously chained: `get_stock_quote` → `get_company_news` → `get_company_financials` → final answer using real live data
 
-### Phase 3 — Data Layer + Full Toolset
+**Learnings from Phase 2:**
+- Gemini free tier (`GOOGLE_AI_STUDIO_API_KEY`) has quota 0 unless the Google Cloud project has the Generative Language API explicitly enabled — switched to Groq (free, no credit card, 14,400 req/day)
+- AI SDK v6 breaking changes vs v4: `parameters` → `inputSchema: zodSchema(...)`, `maxSteps` → `stopWhen: stepCountIs(n)`, `result.result` → `result.output` on tool results
+- Tools defined as AI SDK inline tools are **not** MCP — they live in the same Next.js process and are called directly by the SDK. MCP is a separate server process that speaks the Model Context Protocol. The MCP server is still to be built in Phase 3.
+- The Vercel AI SDK manages the agent loop (call LLM → detect tool_use → run execute() → feed result back → repeat). Without it you'd write that loop manually.
+
+### Phase 3 — Data Layer + Full Toolset + MCP Server
 10. Full PostgreSQL schema: `positions`, `watchlist`, `tasks`, `messages`, `events`, `api_cache`, `briefings`
 11. Seed data — mock portfolio positions + watchlist
-12. Remaining 7 MCP tools: `get_portfolio_position`, `get_watchlist`, `get_sector_performance`, `get_macro_calendar_today`, `get_insider_trades`, `search_news`, `get_peers`
+12. Extract the 3 spike tools + add remaining 7 into a proper MCP server (`src/mcp/server.ts`) using `@modelcontextprotocol/sdk` — all 10 tools exposed over MCP protocol
+13. Agent route connects to MCP server via AI SDK `experimental_createMCPClient` instead of inline tool definitions
 
 ### Phase 4 — Streaming + Activity Feed UI
 13. Persist `tasks` + `events` on each agent run; emit `task_status`, `llm_thinking`, `tool_call`, `tool_result` events
