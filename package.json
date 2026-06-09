@@ -1,11 +1,35 @@
 {
   "name": "market-pulse-agent",
-  "version": "0.0.1",
-  "type": "module",
+  "version": "0.1.0",
+  "private": true,
   "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
     "test:finnhub": "node --env-file=.env scripts/test-finnhub.mjs",
     "test:alphavantage": "node --env-file=.env scripts/test-alphavantage.mjs",
     "test:edgar": "node --env-file=.env scripts/test-edgar.mjs",
     "test:yahoo": "node --env-file=.env scripts/test-yahoo-rss.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^1.2.22",
+    "@ai-sdk/groq": "^3.0.39",
+    "ai": "^6.0.199",
+    "next": "15.5.19",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.19",
+    "tailwindcss": "^4",
+    "typescript": "^5"
   }
 }

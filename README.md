@@ -25,8 +25,8 @@ The **playground UI** shows every tool call the agent made, in order, with argum
 - **Frontend:** Next.js App Router, React, shadcn/ui, Tailwind CSS
 - **Backend:** Next.js API routes, MCP server (TypeScript)
 - **Database:** PostgreSQL (portfolio, watchlist, positions, saved briefings)
-- **LLM:** Gemini 2.0 Flash via Google AI Studio (free tier — 1M tokens/day)
-- **AI SDK:** Vercel AI SDK (`@ai-sdk/google`) — swap to Anthropic later with one line
+- **LLM:** Llama 3.3 70B via Groq (free tier — 14,400 req/day, no credit card)
+- **AI SDK:** Vercel AI SDK (`@ai-sdk/groq`) — swap to Anthropic/Gemini with one line
 
 ## Free APIs
 
@@ -36,7 +36,7 @@ The **playground UI** shows every tool call the agent made, in order, with argum
 | Alpha Vantage | Income statement, balance sheet, earnings | **25 req/day** | ✅ |
 | SEC EDGAR | Insider trades (Form 4), filings | 10 req/sec, no key | ✅ |
 | Yahoo Finance RSS | Stock news + market headlines | No stated limit | ✅ |
-| Google AI Studio | Gemini 2.0 Flash LLM | 1M tokens/day | — |
+| Groq | Llama 3.3 70B LLM | 14,400 req/day, no credit card | ✅ |
 
 ### Free Tier Notes (validated 2026-06-08)
 
