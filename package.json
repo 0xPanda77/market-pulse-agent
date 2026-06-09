@@ -1,0 +1,11 @@
+{
+  "name": "market-pulse-agent",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "test:finnhub": "node --env-file=.env scripts/test-finnhub.mjs",
+    "test:alphavantage": "node --env-file=.env scripts/test-alphavantage.mjs",
+    "test:edgar": "node --env-file=.env scripts/test-edgar.mjs",
+    "test:yahoo": "node --env-file=.env scripts/test-yahoo-rss.mjs"
+  }
+}

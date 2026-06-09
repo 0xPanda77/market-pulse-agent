@@ -1,0 +1,298 @@
+# Market Pulse Agent
+
+A personal portfolio research agent built as an MCP server playground. The agent orchestrates multiple tools across different data sources to answer questions about your portfolio and the market.
+
+## The Core Idea
+
+The key differentiator is **multi-step tool orchestration** — not just fetching market data, but an agent that plans and executes a research workflow across 5 different tools, combining public market data with your personal portfolio data stored in PostgreSQL.
+
+**Demo question:** *"Should I be worried about my NVDA position?"*
+
+The agent reasons across:
+```
+1. get_portfolio_position("NVDA")   → you own 50 shares at $120 avg
+2. get_stock_quote("NVDA")         → currently $108, -10% today
+3. get_company_news("NVDA")        → earnings miss, guidance cut
+4. get_sector_performance("tech")  → sector broadly down 3%
+5. get_macro_calendar_today()      → Fed meeting tomorrow
+```
+Then synthesises all of that into one coherent answer.
+
+The **playground UI** shows every tool call the agent made, in order, with arguments and responses — you can watch it think.
+
+## Tech Stack
+
+- **Frontend:** Next.js App Router, React, shadcn/ui, Tailwind CSS
+- **Backend:** Next.js API routes, MCP server (TypeScript)
+- **Database:** PostgreSQL (portfolio, watchlist, positions, saved briefings)
+- **LLM:** Gemini 2.0 Flash via Google AI Studio (free tier — 1M tokens/day)
+- **AI SDK:** Vercel AI SDK (`@ai-sdk/google`) — swap to Anthropic later with one line
+
+## Free APIs
+
+| API | What it provides | Limit | Confirmed |
+|-----|-----------------|-------|-----------|
+| Finnhub | Stock quotes, company news, sector ETF quotes | 60 req/min | ✅ |
+| Alpha Vantage | Income statement, balance sheet, earnings | **25 req/day** | ✅ |
+| SEC EDGAR | Insider trades (Form 4), filings | 10 req/sec, no key | ✅ |
+| Yahoo Finance RSS | Stock news + market headlines | No stated limit | ✅ |
+| Google AI Studio | Gemini 2.0 Flash LLM | 1M tokens/day | — |
+
+### Free Tier Notes (validated 2026-06-08)
+
+**Finnhub**
+- 60 req/min is generous — no caching required for quote + news calls during a single agent run
+- `company-news` returns up to 250 articles per call; filter to last 7 days
+
+**Alpha Vantage**
+- Free tier is 25 req/day — much tighter than the 500/day often cited in old docs
+- `SECTOR` endpoint returns `{}` on free tier — it is premium-only; use Finnhub SPDR ETF quotes instead
+- Each fundamentals call (INCOME_STATEMENT, BALANCE_SHEET, EARNINGS) costs 1 of your 25 daily quota
+- With 3 fundamentals tools, a single agent run asking about 3 tickers would exhaust the full daily quota
+
+**SEC EDGAR**
+- `submissions/{CIK}` endpoint is the reliable path for Form 4 insider trades
+- The full-text search API (`efts.sec.gov`) returns results but `entity_name` and `period_of_report` fields were undefined in practice — skip it, stick to submissions
+- Must include a `User-Agent` header with contact info or requests get blocked
+
+**Yahoo Finance RSS**
+- `feeds.finance.yahoo.com/rss/2.0/headline?s={ticker}` — stock-specific news, 20 items
+- `finance.yahoo.com/news/rssindex` — market top stories, 48 items
+- No auth, no rate limit stated; be polite with a User-Agent header
+
+### Caching Strategy
+
+Because Alpha Vantage has a hard 25 req/day cap, caching is not optional — it is required.
+
+| Data | Staleness tolerance | Cache TTL |
+|------|--------------------|-----------| 
+| Stock quote | Near real-time | 1 min |
+| Company news | Semi-fresh | 15 min |
+| Sector performance (ETFs) | Semi-fresh | 15 min |
+| Macro RSS headlines | Semi-fresh | 30 min |
+| EDGAR Form 4 filings | Daily | 24 hrs |
+| Income statement | Quarterly | 24 hrs |
+| Balance sheet | Quarterly | 24 hrs |
+| Earnings | Quarterly | 24 hrs |
+
+**Implementation:** cache results in PostgreSQL with a `cached_at` timestamp. Before calling an external API, check if a fresh row exists. Fundamentals for a given ticker only need one fetch per day maximum — after that, serve from DB for the rest of the day.
+
+## MCP Tools
+
+```typescript
+get_portfolio_position(ticker)     // PostgreSQL — your positions
+get_watchlist()                    // PostgreSQL — your tracked stocks
+get_stock_quote(ticker)            // Finnhub — live price + % change
+get_company_news(ticker, days)     // Finnhub — recent news articles
+get_sector_performance()           // Finnhub — SPDR ETF quotes for all 11 sectors (Alpha Vantage SECTOR is premium-only)
+get_macro_calendar_today()         // Yahoo Finance RSS — Fed/earnings events
+get_insider_trades(ticker)         // SEC EDGAR — recent insider activity
+search_news(query)                 // RSS feeds — keyword news search
+get_company_financials(ticker)     // Alpha Vantage — income statement, balance sheet, earnings (P/E, revenue growth, debt)
+get_peers(ticker)                  // Finnhub — list of peer/competitor tickers for comparison
+```
+
+## PostgreSQL Schema
+
+```sql
+-- User's portfolio positions
+positions (
+  id, ticker, shares, avg_buy_price, created_at
+)
+
+-- Stocks to watch (no position yet)
+watchlist (
+  id, ticker, notes, price_target, added_at
+)
+
+-- Agent task lifecycle (one row per user question)
+tasks (
+  id, question, status (running | done | error), created_at, updated_at
+)
+
+-- Full model-facing conversation per task (tool_use / tool_result blocks)
+-- Source of truth for the model; used to rehydrate the agent on resume
+messages (
+  id, task_id, role, content_json, created_at
+)
+
+-- Append-only log of clean UI events per task
+-- Source of truth for the frontend; enables history replay
+-- Never contains raw tool blobs — always a translated, typed event
+events (
+  id, task_id, type, payload_json, created_at
+)
+
+-- Daily market briefings (auto-generated)
+briefings (
+  id, summary, market_snapshot_json, created_at
+)
+
+-- API response cache — keyed by (api, ticker, endpoint)
+api_cache (
+  id, cache_key, response_json, cached_at
+)
+```
+
+## UI Pages
+
+### `/` — Dashboard
+- Today's market snapshot (indices + % change)
+- Your portfolio P&L summary
+- Auto-generated morning briefing card
+- Quick watchlist overview
+
+### `/research` — Agent Chat + Playground
+- Chat interface to ask any question
+- **Tool call inspector panel** — shows every MCP tool call, args, and response
+- Research history (saved to PostgreSQL)
+
+### `/portfolio` — Portfolio Manager
+- Add/edit positions
+- Manage watchlist + price targets
+- Historical P&L chart
+
+### `/briefings` — Saved Briefings
+- Daily briefings archive
+- Browse past research reports
+
+## Key Demo Flows
+
+**1. Stock Research**
+> "Research Tesla for me"
+→ Agent calls: quote + news + insider trades + sector + macro calendar
+→ Synthesises a structured research note
+→ Tool inspector shows every step
+
+**2. Portfolio Risk Check**
+> "Which of my holdings are most exposed to tomorrow's Fed decision?"
+→ Agent calls: watchlist + quotes for each + macro calendar + news search
+→ Ranks holdings by risk with reasoning
+
+**3. Morning Briefing**
+> "Give me today's market briefing"
+→ Agent calls: sector performance + top movers + macro events + portfolio snapshot
+→ Generates a personalised daily summary
+
+**4. Fundamental Deep Dive**
+> "Is NVDA expensive right now?"
+→ Agent calls: quote + financials (P/E, revenue growth, margins) + sector performance
+→ Answers with valuation context, not just price movement
+
+**5. Peer Comparison**
+> "How does NVDA compare to its peers?"
+→ Agent calls: `get_peers("NVDA")` → loops over each peer: quote + financials
+→ Builds a comparison table of P/E, revenue growth, margins across AMD, INTC, AVGO etc.
+
+## UI Event Schema
+
+The agent produces two parallel streams — never one:
+
+- **Model-facing** (`messages` table): raw `tool_use` / `tool_result` blocks. Internal only. Never sent to the browser.
+- **Frontend-facing** (`events` table): clean, typed events. What the activity feed renders.
+
+Every step of the agent is visible — tool calls with their arguments, responses, and LLM reasoning turns:
+
+```jsonc
+{ "type": "task_status",  "status": "running" }
+
+// LLM decides what to do next
+{ "type": "llm_thinking", "label": "Planning research approach..." }
+
+// Tool is called — name + exact args the model passed
+{ "type": "tool_call",    "tool": "get_stock_quote", "args": { "ticker": "NVDA" } }
+
+// Tool returns — human-readable summary + collapsible raw JSON
+{ "type": "tool_result",  "tool": "get_stock_quote", "summary": "NVDA $208.64 (+1.73%)",
+                           "raw": { "current": 208.64, "change_pct": "1.73%", ... } }
+
+{ "type": "llm_thinking", "label": "Fetching recent news..." }
+{ "type": "tool_call",    "tool": "get_company_news", "args": { "ticker": "NVDA", "days": 7 } }
+{ "type": "tool_result",  "tool": "get_company_news", "summary": "250 articles — top: 'Naver Taps Nvidia...'",
+                           "raw": [ ... ] }
+
+{ "type": "llm_thinking", "label": "Fetching fundamentals..." }
+{ "type": "tool_call",    "tool": "get_company_financials", "args": { "ticker": "NVDA" } }
+{ "type": "tool_result",  "tool": "get_company_financials", "summary": "Revenue $81.6B, EPS beat +5.6%",
+                           "raw": { ... } }
+
+{ "type": "llm_thinking", "label": "Synthesising analysis..." }
+
+{ "type": "task_status",  "status": "done" }
+{ "type": "final_message","text": "NVDA is trading at a premium relative to..." }
+```
+
+### Event → UI rendering
+
+| Event | UI behaviour |
+|-------|-------------|
+| `task_status: running` | Show spinner + "Agent working..." badge |
+| `llm_thinking` | Animated pulse row — "🤔 Planning research approach..." |
+| `tool_call` | Collapsed row — tool name + args chip (e.g. `get_stock_quote("NVDA")`) |
+| `tool_result` | Attached below the call — summary line, expand toggle reveals raw JSON |
+| `task_status: done / error` | Replace spinner with green tick or red error badge |
+| `final_message` | Full prose answer rendered below the activity feed |
+
+`tool_call` + `tool_result` are always paired and rendered as a single expandable block. The user sees the tool name and a one-line summary by default; clicking expands to show the full raw response.
+
+`task_status` is the first and second-to-last event emitted. The UI derives current status by reading the most recent `task_status` event — no separate state needed.
+
+SSE streams new events live; on page load the client replays history from `GET /api/tasks/:id/events` first, then subscribes to the live stream.
+
+**Determinism rule:** all numbers shown to the user (prices, multiples, peer averages) are computed from real tool results. The model narrates them — it is never the source of the numbers themselves.
+
+## Why This Showcases MCP
+
+- The agent **decides which tools to call** and in what order — not hardcoded
+- Each tool is a **separate, typed MCP tool** with a defined schema
+- The playground **makes the agent's reasoning visible** — every tool call shown
+- Combines **public APIs + private PostgreSQL data** — something plain LLM search can't do
+- Provider-agnostic — swap Gemini for Claude with one import change
+
+## Portfolio Relevance
+
+Targets roles that require:
+- MCP / agentic framework experience (DELLI explicitly named MCP)
+- LLM integration into production systems
+- Full-stack TypeScript + Next.js + PostgreSQL
+- B2B SaaS product thinking
+
+## Implementation Order
+
+### Phase 1 — Validate External APIs (scripts only, no app) ✅
+Get real data flowing before building anything else. Throwaway scripts, log raw responses.
+
+1. ✅ **Finnhub** — `GET /quote` + `GET /company-news` + sector ETFs
+2. ✅ **Alpha Vantage** — `INCOME_STATEMENT` + `BALANCE_SHEET` + `EARNINGS` (SECTOR is premium-only)
+3. ✅ **SEC EDGAR** — `submissions/{CIK}` for Form 4 insider trades
+4. ✅ **Yahoo Finance RSS** — stock news + market headlines
+5. ✅ **Sanity check** — rate limits confirmed, paywalled endpoints identified, caching strategy written
+
+### Phase 2 — Agent Spike (no UI, plain text output)
+Validate that the agentic loop actually works — model decides which tools to call, in what order — before building any UI. No persistence, no streaming.
+
+6. Next.js project scaffold + PostgreSQL connection
+7. MCP server with 3 core tools wired to real APIs: `get_stock_quote`, `get_company_news`, `get_company_financials`
+8. Agent route (Vercel AI SDK + Gemini) — plain text response, log tool calls to console
+9. Verify multi-step planning: ask *"Is NVDA expensive vs its peers?"* and confirm the agent chains tools on its own
+
+### Phase 3 — Data Layer + Full Toolset
+10. Full PostgreSQL schema: `positions`, `watchlist`, `tasks`, `messages`, `events`, `api_cache`, `briefings`
+11. Seed data — mock portfolio positions + watchlist
+12. Remaining 7 MCP tools: `get_portfolio_position`, `get_watchlist`, `get_sector_performance`, `get_macro_calendar_today`, `get_insider_trades`, `search_news`, `get_peers`
+
+### Phase 4 — Streaming + Activity Feed UI
+13. Persist `tasks` + `events` on each agent run; emit `task_status`, `llm_thinking`, `tool_call`, `tool_result` events
+14. SSE streaming — stream events live; history replay from `GET /api/tasks/:id/events`
+15. Activity feed component — renders every agent step in order:
+    - `llm_thinking` → animated pulse row
+    - `tool_call` + `tool_result` → paired expandable block (summary + raw JSON toggle)
+    - `task_status` → spinner / done / error badge
+    - `final_message` → prose answer
+16. `/research` chat page wired to streaming agent
+
+### Phase 5 — Dashboard + Polish
+17. `/` dashboard — portfolio P&L, sector snapshot, morning briefing card
+18. `/portfolio` — add/edit positions and watchlist
+19. `/briefings` — saved briefings archive
+20. Deploy to Vercel
