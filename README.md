@@ -286,8 +286,8 @@ Validate that the agentic loop actually works — model decides which tools to c
 - The Vercel AI SDK manages the agent loop (call LLM → detect tool_use → run execute() → feed result back → repeat). Without it you'd write that loop manually.
 
 ### Phase 3 — Data Layer + Full Toolset + MCP Server
-10. Full PostgreSQL schema: `positions`, `watchlist`, `tasks`, `messages`, `events`, `api_cache`, `briefings`
-11. Seed data — mock portfolio positions + watchlist
+10. ✅ Full PostgreSQL schema: `positions`, `watchlist`, `tasks`, `messages`, `events`, `api_cache`, `briefings` — `db/schema.sql`, run via `npm run db:migrate`. Dedicated local database `market_pulse` (separate from other side projects sharing the same Postgres instance on `localhost:5433`)
+11. ✅ Seed data — mock portfolio positions (NVDA, AAPL, TSLA) + watchlist (AMD, MSFT, PLTR) — `db/seed.sql`, run via `npm run db:seed`
 12. Extract the 3 spike tools + add remaining 7 into a proper MCP server (`src/mcp/server.ts`) using `@modelcontextprotocol/sdk` — all 10 tools exposed over MCP protocol
 13. Agent route connects to MCP server via AI SDK `experimental_createMCPClient` instead of inline tool definitions
 
