@@ -293,6 +293,7 @@ Validate that the agentic loop actually works — model decides which tools to c
     - `get_portfolio_position` / `get_watchlist` — query the new `positions` / `watchlist` tables
     - `get_sector_performance` (Finnhub SPDR ETFs), `get_macro_calendar_today` (Yahoo RSS, filtered for macro keywords), `get_insider_trades` (SEC EDGAR Form 4, ticker→CIK map cached per-process), `search_news` (Finnhub general news filtered by keyword), `get_peers` (Finnhub peers)
     - Run standalone: `npm run mcp:server`. Test: `npm run test:mcp` (spawns the server over stdio, calls all 10 tools — `get_company_financials` skipped by default to conserve the 25/day Alpha Vantage quota)
+    - Also verified live in Claude Desktop (stdio `mcpServers` config pointing at `node_modules/tsx/dist/cli.mjs src/mcp/server.ts`) — all 10 tools discoverable and callable
 13. Agent route connects to MCP server via AI SDK `experimental_createMCPClient` instead of inline tool definitions
 
 ### Phase 4 — Streaming + Activity Feed UI
