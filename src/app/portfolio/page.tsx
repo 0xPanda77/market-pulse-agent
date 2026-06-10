@@ -83,28 +83,44 @@ export default function PortfolioPage() {
   }
 
   if (loading) {
-    return <div className="p-6 text-sm text-gray-500">Loading...</div>
+    return (
+      <div className="mx-auto max-w-3xl p-6 font-mono text-sm text-text-faint">
+        <span className="caret text-accent">▌</span> Loading portfolio...
+      </div>
+    )
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-10 p-6">
-      <h1 className="text-xl font-semibold">Market Pulse — Portfolio</h1>
+    <div className="mx-auto flex max-w-3xl flex-col gap-12 p-6 pb-16">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-lg font-bold uppercase tracking-[0.2em] text-text">
+          Portfolio
+        </h1>
+        <p className="font-mono text-xs text-text-faint">
+          Positions and watchlist used by the research agent.
+        </p>
+      </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-gray-700">Positions</h2>
-        <table className="w-full text-sm">
+        <div className="flex items-baseline justify-between border-b border-border pb-2">
+          <h2 className="font-display text-xs font-bold uppercase tracking-[0.2em] text-text">
+            Positions
+          </h2>
+          <span className="font-mono text-[10px] text-text-faint">{positions.length} held</span>
+        </div>
+        <table className="w-full font-mono text-sm">
           <thead>
-            <tr className="text-left text-xs text-gray-400">
-              <th className="pb-2">Ticker</th>
-              <th className="pb-2">Shares</th>
-              <th className="pb-2">Avg Buy Price</th>
+            <tr className="text-left text-[10px] uppercase tracking-[0.15em] text-text-faint">
+              <th className="pb-2 font-normal">Ticker</th>
+              <th className="pb-2 font-normal">Shares</th>
+              <th className="pb-2 font-normal">Avg Buy Price</th>
               <th className="pb-2"></th>
             </tr>
           </thead>
           <tbody>
             {positions.map(p => (
-              <tr key={p.id} className="border-t border-gray-100">
-                <td className="py-2 font-mono">{p.ticker}</td>
+              <tr key={p.id} className="border-t border-border">
+                <td className="py-2 font-bold text-accent">{p.ticker}</td>
                 <td className="py-2">
                   <input
                     type="number"
@@ -114,7 +130,7 @@ export default function PortfolioPage() {
                         prev.map(x => (x.id === p.id ? { ...x, shares: Number(e.target.value) } : x))
                       )
                     }
-                    className="w-24 rounded border border-gray-200 px-2 py-1"
+                    className="w-24 rounded-sm border border-border bg-surface px-2 py-1 text-text focus:border-accent focus:outline-none"
                   />
                 </td>
                 <td className="py-2">
@@ -126,14 +142,14 @@ export default function PortfolioPage() {
                         prev.map(x => (x.id === p.id ? { ...x, avgBuyPrice: Number(e.target.value) } : x))
                       )
                     }
-                    className="w-24 rounded border border-gray-200 px-2 py-1"
+                    className="w-24 rounded-sm border border-border bg-surface px-2 py-1 text-text focus:border-accent focus:outline-none"
                   />
                 </td>
-                <td className="py-2 text-right">
-                  <button onClick={() => savePosition(p)} className="mr-2 text-xs text-blue-600 hover:underline">
+                <td className="py-2 text-right whitespace-nowrap">
+                  <button onClick={() => savePosition(p)} className="mr-3 text-xs uppercase tracking-wider text-accent hover:underline">
                     Save
                   </button>
-                  <button onClick={() => deletePosition(p.id)} className="text-xs text-red-600 hover:underline">
+                  <button onClick={() => deletePosition(p.id)} className="text-xs uppercase tracking-wider text-negative hover:underline">
                     Delete
                   </button>
                 </td>
@@ -142,49 +158,54 @@ export default function PortfolioPage() {
           </tbody>
         </table>
 
-        <form onSubmit={addPosition} className="flex gap-2">
+        <form onSubmit={addPosition} className="flex flex-wrap gap-2 border-t border-dashed border-border pt-3">
           <input
             type="text"
             placeholder="Ticker"
             value={newPosition.ticker}
             onChange={e => setNewPosition(prev => ({ ...prev, ticker: e.target.value.toUpperCase() }))}
-            className="w-24 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="w-24 rounded-sm border border-border bg-surface px-2 py-1 font-mono text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
           />
           <input
             type="number"
             placeholder="Shares"
             value={newPosition.shares}
             onChange={e => setNewPosition(prev => ({ ...prev, shares: e.target.value }))}
-            className="w-24 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="w-24 rounded-sm border border-border bg-surface px-2 py-1 font-mono text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
           />
           <input
             type="number"
             placeholder="Avg buy price"
             value={newPosition.avgBuyPrice}
             onChange={e => setNewPosition(prev => ({ ...prev, avgBuyPrice: e.target.value }))}
-            className="w-32 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="w-32 rounded-sm border border-border bg-surface px-2 py-1 font-mono text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
           />
-          <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white">
-            Add
+          <button type="submit" className="rounded-sm border border-accent bg-accent-soft px-3 py-1 font-mono text-xs font-semibold uppercase tracking-[0.15em] text-accent transition-colors hover:bg-accent hover:text-bg">
+            + Add
           </button>
         </form>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-gray-700">Watchlist</h2>
-        <table className="w-full text-sm">
+        <div className="flex items-baseline justify-between border-b border-border pb-2">
+          <h2 className="font-display text-xs font-bold uppercase tracking-[0.2em] text-text">
+            Watchlist
+          </h2>
+          <span className="font-mono text-[10px] text-text-faint">{watchlist.length} tracked</span>
+        </div>
+        <table className="w-full font-mono text-sm">
           <thead>
-            <tr className="text-left text-xs text-gray-400">
-              <th className="pb-2">Ticker</th>
-              <th className="pb-2">Notes</th>
-              <th className="pb-2">Price Target</th>
+            <tr className="text-left text-[10px] uppercase tracking-[0.15em] text-text-faint">
+              <th className="pb-2 font-normal">Ticker</th>
+              <th className="pb-2 font-normal">Notes</th>
+              <th className="pb-2 font-normal">Price Target</th>
               <th className="pb-2"></th>
             </tr>
           </thead>
           <tbody>
             {watchlist.map(w => (
-              <tr key={w.id} className="border-t border-gray-100">
-                <td className="py-2 font-mono">{w.ticker}</td>
+              <tr key={w.id} className="border-t border-border">
+                <td className="py-2 font-bold text-accent">{w.ticker}</td>
                 <td className="py-2">
                   <input
                     type="text"
@@ -194,7 +215,7 @@ export default function PortfolioPage() {
                         prev.map(x => (x.id === w.id ? { ...x, notes: e.target.value } : x))
                       )
                     }
-                    className="w-full rounded border border-gray-200 px-2 py-1"
+                    className="w-full rounded-sm border border-border bg-surface px-2 py-1 text-text focus:border-accent focus:outline-none"
                   />
                 </td>
                 <td className="py-2">
@@ -210,14 +231,14 @@ export default function PortfolioPage() {
                         )
                       )
                     }
-                    className="w-24 rounded border border-gray-200 px-2 py-1"
+                    className="w-24 rounded-sm border border-border bg-surface px-2 py-1 text-text focus:border-accent focus:outline-none"
                   />
                 </td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  <button onClick={() => saveWatchlistItem(w)} className="mr-2 text-xs text-blue-600 hover:underline">
+                  <button onClick={() => saveWatchlistItem(w)} className="mr-3 text-xs uppercase tracking-wider text-accent hover:underline">
                     Save
                   </button>
-                  <button onClick={() => deleteWatchlistItem(w.id)} className="text-xs text-red-600 hover:underline">
+                  <button onClick={() => deleteWatchlistItem(w.id)} className="text-xs uppercase tracking-wider text-negative hover:underline">
                     Delete
                   </button>
                 </td>
@@ -226,30 +247,30 @@ export default function PortfolioPage() {
           </tbody>
         </table>
 
-        <form onSubmit={addWatchlistItem} className="flex gap-2">
+        <form onSubmit={addWatchlistItem} className="flex flex-wrap gap-2 border-t border-dashed border-border pt-3">
           <input
             type="text"
             placeholder="Ticker"
             value={newWatchlist.ticker}
             onChange={e => setNewWatchlist(prev => ({ ...prev, ticker: e.target.value.toUpperCase() }))}
-            className="w-24 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="w-24 rounded-sm border border-border bg-surface px-2 py-1 font-mono text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
           />
           <input
             type="text"
             placeholder="Notes"
             value={newWatchlist.notes}
             onChange={e => setNewWatchlist(prev => ({ ...prev, notes: e.target.value }))}
-            className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="flex-1 rounded-sm border border-border bg-surface px-2 py-1 font-mono text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
           />
           <input
             type="number"
             placeholder="Price target"
             value={newWatchlist.priceTarget}
             onChange={e => setNewWatchlist(prev => ({ ...prev, priceTarget: e.target.value }))}
-            className="w-28 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="w-28 rounded-sm border border-border bg-surface px-2 py-1 font-mono text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
           />
-          <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white">
-            Add
+          <button type="submit" className="rounded-sm border border-accent bg-accent-soft px-3 py-1 font-mono text-xs font-semibold uppercase tracking-[0.15em] text-accent transition-colors hover:bg-accent hover:text-bg">
+            + Add
           </button>
         </form>
       </section>

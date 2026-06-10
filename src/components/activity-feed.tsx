@@ -63,21 +63,21 @@ function buildFeed(events: ActivityEvent[]): { items: FeedItem[]; status: 'runni
 function StatusBadge({ status }: { status: 'running' | 'done' | 'error' }) {
   if (status === 'running') {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-700">
-        <span className="h-2 w-2 animate-pulse rounded-full bg-blue-500" />
-        Agent working...
+      <span className="inline-flex items-center gap-2 rounded-sm border border-accent-dim bg-accent-soft px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-accent">
+        <span className="status-dot" />
+        Running
       </span>
     )
   }
   if (status === 'error') {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700">
+      <span className="inline-flex items-center gap-2 rounded-sm border border-negative/40 bg-negative/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-negative">
         ✕ Error
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1 text-sm font-medium text-green-700">
+    <span className="inline-flex items-center gap-2 rounded-sm border border-border-strong bg-surface-2 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-text-muted">
       ✓ Done
     </span>
   )
@@ -85,9 +85,9 @@ function StatusBadge({ status }: { status: 'running' | 'done' | 'error' }) {
 
 function ThinkingRow({ label, pulse }: { label: string; pulse: boolean }) {
   return (
-    <div className={`flex items-center gap-2 text-sm text-gray-500 ${pulse ? 'animate-pulse' : ''}`}>
-      <span>🤔</span>
-      <span>{label}</span>
+    <div className="flex items-center gap-2 font-mono text-xs text-text-faint">
+      <span className={pulse ? 'caret text-accent' : 'text-accent'}>▌</span>
+      <span className={pulse ? 'animate-pulse' : ''}>{label}</span>
     </div>
   )
 }
@@ -96,28 +96,29 @@ function ToolBlock({ item }: { item: Extract<FeedItem, { kind: 'tool' }> }) {
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <div className="rounded-md border border-gray-200 bg-white">
+    <div className="rounded-sm border border-border bg-bg/40">
       <button
         type="button"
         onClick={() => setExpanded(e => !e)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs"
       >
-        <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs text-gray-400">
-            {item.tool}({item.args ? JSON.stringify(item.args) : ''})
+        <div className="flex flex-col gap-1">
+          <span className="text-text-faint">
+            <span className="text-accent">{item.tool}</span>
+            <span className="text-text-faint">({item.args ? JSON.stringify(item.args) : ''})</span>
           </span>
           {item.result ? (
-            <span className={item.result.isError ? 'text-red-600' : 'text-gray-700'}>
+            <span className={item.result.isError ? 'text-negative' : 'text-text-muted'}>
               {item.result.summary}
             </span>
           ) : (
-            <span className="text-gray-400">running...</span>
+            <span className="text-text-faint">running...</span>
           )}
         </div>
-        {item.result && <span className="text-xs text-gray-400">{expanded ? '▲' : '▼'}</span>}
+        {item.result && <span className="text-text-faint">{expanded ? '▲' : '▼'}</span>}
       </button>
       {expanded && item.result && (
-        <pre className="overflow-x-auto border-t border-gray-100 bg-gray-50 px-3 py-2 text-xs text-gray-600">
+        <pre className="overflow-x-auto border-t border-border bg-surface px-3 py-2 font-mono text-[11px] text-text-muted">
           {JSON.stringify(item.result.raw, null, 2)}
         </pre>
       )}
@@ -130,7 +131,7 @@ export function ActivityFeed({ events }: { events: ActivityEvent[] }) {
   const lastThinkingId = [...items].reverse().find(i => i.kind === 'thinking')?.id
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <StatusBadge status={status} />
       <div className="flex flex-col gap-2">
         {items.map(item => {
@@ -141,7 +142,10 @@ export function ActivityFeed({ events }: { events: ActivityEvent[] }) {
             return <ToolBlock key={item.id} item={item} />
           }
           return (
-            <p key={item.id} className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">
+            <p
+              key={item.id}
+              className="whitespace-pre-wrap border-l-2 border-accent pl-3 text-sm leading-relaxed text-text"
+            >
               {item.text}
             </p>
           )

@@ -1,103 +1,131 @@
-import Image from "next/image";
+import Link from "next/link";
+import { PulseMark } from "@/components/pulse-mark";
+
+const PLAYBOOKS = [
+  {
+    n: "01",
+    trigger: "Should I be worried about my X position?",
+    desc: "Checks your cost basis, today's quote, company news, and whether the move is sector-wide or stock-specific.",
+  },
+  {
+    n: "02",
+    trigger: "Which of my holdings are most exposed to [event]?",
+    desc: "Scans your watchlist and positions, pulls live quotes, confirms the macro event, and ranks names by sensitivity.",
+  },
+  {
+    n: "03",
+    trigger: "How does my watchlist look today?",
+    desc: "Pulls a live quote for every ticker and flags anything that moved meaningfully or is near its price target.",
+  },
+  {
+    n: "04",
+    trigger: "Research [company]",
+    desc: "Builds a short note covering price action, recent news, insider activity, and sector context.",
+  },
+  {
+    n: "05",
+    trigger: "Is [stock] expensive vs its peers?",
+    desc: "Pulls valuation multiples for the stock and its peer group and compares them directly.",
+  },
+];
+
+const SOURCES = [
+  ["Quotes & news", "Finnhub"],
+  ["Financials", "Alpha Vantage"],
+  ["Macro calendar", "Yahoo Finance RSS"],
+  ["Insider trades", "SEC EDGAR"],
+  ["Positions & watchlist", "Postgres"],
+];
 
 export default function Home() {
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="mx-auto flex max-w-5xl flex-col gap-24 px-6 py-16 sm:py-24">
+      {/* Hero */}
+      <section className="fade-up flex flex-col gap-8">
+        <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.3em] text-text-muted">
+          <span className="status-dot" />
+          Personal portfolio research agent
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        <h1 className="font-display text-4xl font-bold leading-tight tracking-tight text-text sm:text-6xl">
+          Know what actually
+          <br />
+          moved your <span className="text-accent">portfolio</span> today.
+        </h1>
+
+        <PulseMark className="h-8 w-full max-w-md text-accent" />
+
+        <p className="max-w-xl text-sm leading-relaxed text-text-muted sm:text-base">
+          Market Pulse watches your real positions and watchlist, then pulls live
+          quotes, news, sector moves, and macro events through an MCP toolchain —
+          so when you ask &ldquo;should I be worried?&rdquo; the answer is built from real
+          data, not a guess.
+        </p>
+
+        <div className="flex flex-wrap gap-3 font-mono text-sm">
+          <Link
+            href="/research"
+            className="rounded-sm border border-accent bg-accent-soft px-5 py-2.5 font-semibold text-accent transition-colors hover:bg-accent hover:text-bg"
+          >
+            Open Research →
+          </Link>
+          <Link
+            href="/portfolio"
+            className="rounded-sm border border-border-strong px-5 py-2.5 text-text transition-colors hover:border-accent hover:text-accent"
+          >
+            Manage Portfolio
+          </Link>
+        </div>
+      </section>
+
+      {/* Playbooks */}
+      <section className="flex flex-col gap-6">
+        <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
+          <h2 className="font-display text-lg font-bold uppercase tracking-[0.2em] text-text">
+            Playbooks
+          </h2>
+          <span className="font-mono text-xs text-text-faint">5 question patterns the agent recognizes</span>
+        </div>
+
+        <div className="flex flex-col">
+          {PLAYBOOKS.map(p => (
+            <div
+              key={p.n}
+              className="group grid grid-cols-[3rem_1fr] gap-4 border-b border-border py-4 transition-colors last:border-b-0 hover:bg-surface sm:grid-cols-[3rem_minmax(0,18rem)_1fr]"
+            >
+              <span className="font-display text-sm font-bold text-accent-dim transition-colors group-hover:text-accent">
+                {p.n}
+              </span>
+              <p className="font-mono text-sm text-text">&ldquo;{p.trigger}&rdquo;</p>
+              <p className="text-sm leading-relaxed text-text-muted">{p.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Data sources */}
+      <section className="flex flex-col gap-6">
+        <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
+          <h2 className="font-display text-lg font-bold uppercase tracking-[0.2em] text-text">
+            Live Data Sources
+          </h2>
+          <span className="font-mono text-xs text-text-faint">via MCP tool calls</span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+          {SOURCES.map(([label, source]) => (
+            <div key={label} className="flex flex-col gap-1 bg-surface px-5 py-4">
+              <span className="font-mono text-xs uppercase tracking-[0.15em] text-text-faint">{label}</span>
+              <span className="font-display text-sm font-bold text-text">{source}</span>
+            </div>
+          ))}
+        </div>
+
+        <p className="font-mono text-xs leading-relaxed text-text-faint">
+          Every figure in a research answer is sourced from one of these tools at
+          request time — nothing is invented or estimated by the model.
+        </p>
+      </section>
     </div>
   );
 }

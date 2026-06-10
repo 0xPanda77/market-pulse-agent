@@ -83,34 +83,60 @@ export default function ResearchPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">Market Pulse — Research</h1>
+    <div className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-lg font-bold uppercase tracking-[0.2em] text-text">
+          Research
+        </h1>
+        <p className="font-mono text-xs text-text-faint">
+          Ask a question — the agent will plan, call tools, and synthesize an answer.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-6">
+        {runs.length === 0 && (
+          <div className="rounded-sm border border-dashed border-border px-4 py-10 text-center">
+            <p className="font-mono text-sm text-text-faint">
+              No queries yet. Try{' '}
+              <span className="text-text-muted">
+                &ldquo;How does my watchlist look today?&rdquo;
+              </span>
+            </p>
+          </div>
+        )}
         {runs.map(run => (
-          <div key={run.id} className="flex flex-col gap-2 rounded-lg border border-gray-200 p-4">
-            <p className="text-sm font-medium text-gray-900">{run.question}</p>
+          <div key={run.id} className="fade-up flex flex-col gap-3 rounded-sm border border-border bg-surface p-4">
+            <p className="font-mono text-sm text-text">
+              <span className="text-accent">{'> '}</span>
+              {run.question}
+            </p>
             <ActivityFeed events={run.events} />
           </div>
         ))}
       </div>
 
-      <form onSubmit={handleSubmit} className="sticky bottom-6 flex gap-2">
-        <input
-          type="text"
-          value={question}
-          onChange={e => setQuestion(e.target.value)}
-          placeholder="Ask about your portfolio or the market..."
-          disabled={loading}
-          className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none disabled:bg-gray-50"
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-        >
-          {loading ? 'Working...' : 'Ask'}
-        </button>
+      <form
+        onSubmit={handleSubmit}
+        className="fixed inset-x-0 bottom-0 border-t border-border bg-bg/90 backdrop-blur supports-[backdrop-filter]:bg-bg/70"
+      >
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-6 py-4">
+          <span className="font-mono text-sm text-accent">{'>'}</span>
+          <input
+            type="text"
+            value={question}
+            onChange={e => setQuestion(e.target.value)}
+            placeholder="Ask about your portfolio or the market..."
+            disabled={loading}
+            className="flex-1 bg-transparent font-mono text-sm text-text placeholder:text-text-faint focus:outline-none disabled:opacity-50"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="rounded-sm border border-accent bg-accent-soft px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.15em] text-accent transition-colors hover:bg-accent hover:text-bg disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {loading ? 'Working...' : 'Run'}
+          </button>
+        </div>
       </form>
     </div>
   )
