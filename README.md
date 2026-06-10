@@ -315,6 +315,11 @@ Validate that the agentic loop actually works — model decides which tools to c
 
 ### Phase 5 — Dashboard + Polish
 18. `/` dashboard — portfolio P&L, sector snapshot, morning briefing card
-19. `/portfolio` — add/edit positions and watchlist
+19. ✅ `/portfolio` — add/edit/delete positions and watchlist
+    - `src/lib/db-portfolio.ts` — CRUD queries against `positions` / `watchlist`
+    - `GET/POST /api/positions`, `PATCH/DELETE /api/positions/[id]`
+    - `GET/POST /api/watchlist`, `PATCH/DELETE /api/watchlist/[id]`
+    - `/portfolio` page — editable tables with inline save + add forms for both positions and watchlist
+    - Top nav (`src/app/layout.tsx`) added to switch between Dashboard / Research / Portfolio
 20. `/briefings` — saved briefings archive
 21. Deploy to Vercel
