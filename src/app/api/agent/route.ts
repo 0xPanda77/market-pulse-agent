@@ -59,6 +59,22 @@ Playbooks — use these to decide which tools to call and how to reason about a 
 If a question doesn't match a playbook, default to: position/quote first, then news/sector/macro
 context, then fundamentals if needed.`
 
+// Extract a readable message from thrown values that may not be Error
+// instances — e.g. Groq's API returns plain `{ message, type }` objects for
+// "error" stream parts, which would otherwise stringify to "[object Object]".
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof (error as { message: unknown }).message === 'string'
+  ) {
+    return (error as { message: string }).message
+  }
+  return JSON.stringify(error)
+}
+
 declare global {
   var mcpClientPromise: ReturnType<typeof createMCPClient> | undefined
 }
@@ -99,7 +115,9 @@ function withDefaultArguments(tools: ToolSet): ToolSet {
 }
 
 export async function POST(req: Request) {
-  const { question } = await req.json()
+  const { question: rawQuestion } = await req.json()
+  // The research UI shows a decorative "> " prompt; strip it if a user types it too.
+  const question = rawQuestion.trim().replace(/^>\s*/, '')
   const taskId = await createTask(question)
 
   const encoder = new TextEncoder()
@@ -181,7 +199,7 @@ export async function POST(req: Request) {
               finalText += part.text
               break
             case 'error':
-              throw part.error instanceof Error ? part.error : new Error(String(part.error))
+              throw new Error(errorMessage(part.error))
           }
         }
 
@@ -195,7 +213,8 @@ export async function POST(req: Request) {
           ...response.messages.map(m => ({ role: m.role, content: m.content })),
         ])
       } catch (error) {
-        const message = error instanceof Error ? error.message : JSON.stringify(error)
+        console.error('AGENT route error:', error)
+        const message = errorMessage(error)
         await send('task_status', { status: 'error', error: message })
         await updateTaskStatus(taskId, 'error')
       } finally {
