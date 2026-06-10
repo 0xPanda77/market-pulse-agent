@@ -12,11 +12,14 @@
     "test:edgar": "node --env-file=.env scripts/test-edgar.mjs",
     "test:yahoo": "node --env-file=.env scripts/test-yahoo-rss.mjs",
     "db:migrate": "node --env-file=.env scripts/db-run.mjs db/schema.sql",
-    "db:seed": "node --env-file=.env scripts/db-run.mjs db/seed.sql"
+    "db:seed": "node --env-file=.env scripts/db-run.mjs db/seed.sql",
+    "mcp:server": "tsx src/mcp/server.ts",
+    "test:mcp": "node scripts/test-mcp.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.2.22",
     "@ai-sdk/groq": "^3.0.39",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "ai": "^6.0.199",
     "next": "15.5.19",
     "pg": "^8.21.0",
@@ -34,6 +37,7 @@
     "eslint": "^9",
     "eslint-config-next": "15.5.19",
     "tailwindcss": "^4",
+    "tsx": "^4.22.4",
     "typescript": "^5"
   }
 }

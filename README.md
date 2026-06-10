@@ -288,7 +288,11 @@ Validate that the agentic loop actually works — model decides which tools to c
 ### Phase 3 — Data Layer + Full Toolset + MCP Server
 10. ✅ Full PostgreSQL schema: `positions`, `watchlist`, `tasks`, `messages`, `events`, `api_cache`, `briefings` — `db/schema.sql`, run via `npm run db:migrate`. Dedicated local database `market_pulse` (separate from other side projects sharing the same Postgres instance on `localhost:5433`)
 11. ✅ Seed data — mock portfolio positions (NVDA, AAPL, TSLA) + watchlist (AMD, MSFT, PLTR) — `db/seed.sql`, run via `npm run db:seed`
-12. Extract the 3 spike tools + add remaining 7 into a proper MCP server (`src/mcp/server.ts`) using `@modelcontextprotocol/sdk` — all 10 tools exposed over MCP protocol
+12. ✅ MCP server (`src/mcp/server.ts`) using `@modelcontextprotocol/sdk` — all 10 tools exposed over stdio MCP protocol:
+    - Shared data layer (`src/lib/data/*.ts`) — plain async fetch/query functions, no AI SDK or framework dependency, used by both the MCP server and the Phase 2 inline tools
+    - `get_portfolio_position` / `get_watchlist` — query the new `positions` / `watchlist` tables
+    - `get_sector_performance` (Finnhub SPDR ETFs), `get_macro_calendar_today` (Yahoo RSS, filtered for macro keywords), `get_insider_trades` (SEC EDGAR Form 4, ticker→CIK map cached per-process), `search_news` (Finnhub general news filtered by keyword), `get_peers` (Finnhub peers)
+    - Run standalone: `npm run mcp:server`. Test: `npm run test:mcp` (spawns the server over stdio, calls all 10 tools — `get_company_financials` skipped by default to conserve the 25/day Alpha Vantage quota)
 13. Agent route connects to MCP server via AI SDK `experimental_createMCPClient` instead of inline tool definitions
 
 ### Phase 4 — Streaming + Activity Feed UI
