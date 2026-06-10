@@ -294,7 +294,12 @@ Validate that the agentic loop actually works — model decides which tools to c
     - `get_sector_performance` (Finnhub SPDR ETFs), `get_macro_calendar_today` (Yahoo RSS, filtered for macro keywords), `get_insider_trades` (SEC EDGAR Form 4, ticker→CIK map cached per-process), `search_news` (Finnhub general news filtered by keyword), `get_peers` (Finnhub peers)
     - Run standalone: `npm run mcp:server`. Test: `npm run test:mcp` (spawns the server over stdio, calls all 10 tools — `get_company_financials` skipped by default to conserve the 25/day Alpha Vantage quota)
     - Also verified live in Claude Desktop (stdio `mcpServers` config pointing at `node_modules/tsx/dist/cli.mjs src/mcp/server.ts`) — all 10 tools discoverable and callable
-13. Agent route connects to MCP server via AI SDK `experimental_createMCPClient` instead of inline tool definitions
+13. ✅ Agent route (`src/app/api/agent/route.ts`) connects to the MCP server via `@ai-sdk/mcp`'s `createMCPClient` + `Experimental_StdioMCPTransport` (spawns `tsx src/mcp/server.ts`), instead of inline tool definitions
+    - MCP client is a lazy singleton on `globalThis` — one subprocess reused across requests, not respawned per request
+    - `mcpClient.tools()` auto-converts all 10 MCP tools into AI SDK tools — no manual tool wiring needed
+    - System prompt updated: model now checks `get_portfolio_position` first for "my" holdings questions
+    - Re-validated the NVDA spike question — model now autonomously calls `get_portfolio_position` (real DB: 50 shares @ $120) → `get_stock_quote` → `get_company_news` → synthesised answer
+    - Removed `src/lib/tools/` (Phase 2 inline AI SDK tools) — fully superseded by the MCP server
 
 ### Phase 4 — Streaming + Activity Feed UI
 13. Persist `tasks` + `events` on each agent run; emit `task_status`, `llm_thinking`, `tool_call`, `tool_result` events

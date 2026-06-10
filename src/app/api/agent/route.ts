@@ -1,31 +1,53 @@
+import path from 'node:path'
 import { createGroq } from '@ai-sdk/groq'
 import { generateText, stepCountIs } from 'ai'
-import { getStockQuote } from '@/lib/tools/stock-quote'
-import { getCompanyNews } from '@/lib/tools/company-news'
-import { getCompanyFinancials } from '@/lib/tools/company-financials'
+import { createMCPClient } from '@ai-sdk/mcp'
+import { Experimental_StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio'
 
 const groq = createGroq({
   apiKey: process.env.GROQ_API_KEY,
 })
 
-const SYSTEM = `You are a stock research assistant with access to real market data tools.
+const SYSTEM = `You are a stock research assistant with access to real market data tools,
+including the user's own portfolio positions and watchlist.
 Rules:
 - Always fetch real data with tools before drawing conclusions. Never invent numbers.
-- Chain tool calls logically: get a quote first, then news, then financials if needed.
+- Check the user's portfolio position first when a question is about "my" holdings.
+- Chain tool calls logically: position/quote first, then news/sector/macro context, then fundamentals if needed.
 - Be analytical and concise. Lead with the key finding, support with data.`
+
+declare global {
+  // eslint-disable-next-line no-var
+  var mcpClientPromise: ReturnType<typeof createMCPClient> | undefined
+}
+
+// Reuse one long-lived MCP client (and its subprocess) across requests
+function getMcpClient() {
+  if (!global.mcpClientPromise) {
+    global.mcpClientPromise = createMCPClient({
+      transport: new Experimental_StdioMCPTransport({
+        command: process.execPath,
+        args: [
+          path.join(process.cwd(), 'node_modules/tsx/dist/cli.mjs'),
+          path.join(process.cwd(), 'src/mcp/server.ts'),
+        ],
+      }),
+    })
+  }
+  return global.mcpClientPromise
+}
 
 export async function POST(req: Request) {
   const { question } = await req.json()
+
+  const mcpClient = await getMcpClient()
+  const tools = await mcpClient.tools()
 
   const { text, steps } = await generateText({
     model: groq('llama-3.3-70b-versatile'),
     system: SYSTEM,
     prompt: question,
-    tools: {
-      get_stock_quote: getStockQuote,
-      get_company_news: getCompanyNews,
-      get_company_financials: getCompanyFinancials,
-    },
+    tools,
     stopWhen: stepCountIs(15),
   })
 
