@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { createGroq } from '@ai-sdk/groq'
-import { streamText, stepCountIs } from 'ai'
+import { streamText, stepCountIs, type ToolSet } from 'ai'
 import { createMCPClient } from '@ai-sdk/mcp'
 import { Experimental_StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio'
 import { createTask, updateTaskStatus, insertEvent, insertMessages } from '@/lib/db-tasks'
@@ -38,6 +38,25 @@ function getMcpClient() {
   return global.mcpClientPromise
 }
 
+// Some models emit `arguments: null` for tools with an empty input schema
+// (e.g. get_watchlist). The MCP spec requires `params.arguments` to be a
+// record when present, so coerce null/undefined input to {} before it
+// reaches the MCP client's callTool().
+function withDefaultArguments(tools: ToolSet): ToolSet {
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, t]) => [
+      name,
+      t.execute
+        ? {
+            ...t,
+            execute: (input: unknown, options: Parameters<NonNullable<typeof t.execute>>[1]) =>
+              t.execute!(input ?? {}, options),
+          }
+        : t,
+    ])
+  )
+}
+
 export async function POST(req: Request) {
   const { question } = await req.json()
   const taskId = await createTask(question)
@@ -66,7 +85,7 @@ export async function POST(req: Request) {
         await send('llm_thinking', { label: 'Planning research approach...' })
 
         const mcpClient = await getMcpClient()
-        const tools = await mcpClient.tools()
+        const tools = withDefaultArguments(await mcpClient.tools())
 
         const result = streamText({
           model: groq('llama-3.3-70b-versatile'),
@@ -135,7 +154,7 @@ export async function POST(req: Request) {
           ...response.messages.map(m => ({ role: m.role, content: m.content })),
         ])
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = error instanceof Error ? error.message : JSON.stringify(error)
         await send('task_status', { status: 'error', error: message })
         await updateTaskStatus(taskId, 'error')
       } finally {
