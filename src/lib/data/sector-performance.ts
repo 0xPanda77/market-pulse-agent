@@ -18,6 +18,7 @@ export async function getSectorPerformanceData() {
   return Promise.all(
     Object.entries(SECTOR_ETFS).map(async ([sector, etf]) => {
       const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${etf}&token=${key}`)
+      if (!res.ok) throw new Error(`Finnhub API error: HTTP ${res.status} (${etf})`)
       const q = await res.json()
       return {
         sector,

@@ -2,6 +2,7 @@ export async function getStockQuoteData(ticker: string) {
   const res = await fetch(
     `https://finnhub.io/api/v1/quote?symbol=${ticker}&token=${process.env.FINNHUB_API_KEY}`
   )
+  if (!res.ok) throw new Error(`Finnhub API error: HTTP ${res.status}`)
   const q = await res.json()
   if (q.c == null) throw new Error(`No quote data for ${ticker}`)
   return {

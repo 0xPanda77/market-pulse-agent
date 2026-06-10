@@ -6,6 +6,7 @@ export async function getCompanyNewsData(ticker: string, days: number = 7) {
   const res = await fetch(
     `https://finnhub.io/api/v1/company-news?symbol=${ticker}&from=${fmt(from)}&to=${fmt(today)}&token=${process.env.FINNHUB_API_KEY}`
   )
+  if (!res.ok) throw new Error(`Finnhub API error: HTTP ${res.status}`)
   const news = await res.json()
   if (!Array.isArray(news)) throw new Error(`No news data for ${ticker}`)
 

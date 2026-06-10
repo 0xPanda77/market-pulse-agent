@@ -10,6 +10,7 @@ export async function searchNewsData(query: string) {
   const res = await fetch(
     `https://finnhub.io/api/v1/news?category=general&token=${process.env.FINNHUB_API_KEY}`
   )
+  if (!res.ok) throw new Error(`Finnhub API error: HTTP ${res.status}`)
   const news = await res.json()
   if (!Array.isArray(news)) throw new Error('Unexpected response from Finnhub general news')
 
