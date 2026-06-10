@@ -104,7 +104,7 @@ function ToolBlock({ item }: { item: Extract<FeedItem, { kind: 'tool' }> }) {
       >
         <div className="flex flex-col gap-0.5">
           <span className="font-mono text-xs text-gray-400">
-            {item.tool}({JSON.stringify(item.args)})
+            {item.tool}({item.args ? JSON.stringify(item.args) : ''})
           </span>
           {item.result ? (
             <span className={item.result.isError ? 'text-red-600' : 'text-gray-700'}>
