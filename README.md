@@ -301,18 +301,20 @@ Validate that the agentic loop actually works — model decides which tools to c
     - Re-validated the NVDA spike question — model now autonomously calls `get_portfolio_position` (real DB: 50 shares @ $120) → `get_stock_quote` → `get_company_news` → synthesised answer
     - Removed `src/lib/tools/` (Phase 2 inline AI SDK tools) — fully superseded by the MCP server
 
-### Phase 4 — Streaming + Activity Feed UI
-13. Persist `tasks` + `events` on each agent run; emit `task_status`, `llm_thinking`, `tool_call`, `tool_result` events
-14. SSE streaming — stream events live; history replay from `GET /api/tasks/:id/events`
-15. Activity feed component — renders every agent step in order:
-    - `llm_thinking` → animated pulse row
-    - `tool_call` + `tool_result` → paired expandable block (summary + raw JSON toggle)
-    - `task_status` → spinner / done / error badge
+### Phase 4 — Streaming + Activity Feed UI ✅
+14. ✅ `/api/agent` rewritten with `streamText` + `fullStream` — creates a `tasks` row per question, persists every `task_status`, `llm_thinking`, `tool_call`, `tool_result`, `final_message` event to the `events` table via `src/lib/db-tasks.ts`, and persists the model-facing conversation to `messages` via `result.response` once the run finishes
+    - `src/lib/events/format.ts` — unwraps raw MCP `CallToolResult` output (`parseToolOutput`), maps tool names to friendly thinking labels (`thinkingLabelForTool`), and produces per-tool one-line summaries (`summarizeToolResult`)
+15. ✅ SSE streaming — `/api/agent` returns `text/event-stream`, writing `data: {...}\n\n` for each event as it's persisted; history replay via `GET /api/tasks/[id]/events` (`src/lib/db-tasks.ts#getEventsForTask`)
+16. ✅ Activity feed component (`src/components/activity-feed.tsx`) — renders every agent step in order:
+    - `llm_thinking` → pulse row (animates while the task is running)
+    - `tool_call` + `tool_result` → paired into one expandable block (summary + raw JSON toggle), matched by `toolCallId`
+    - `task_status` → running / done / error badge at the top of the feed
     - `final_message` → prose answer
-16. `/research` chat page wired to streaming agent
+17. ✅ `/research` chat page (`src/app/research/page.tsx`) — text input posts to `/api/agent`, reads the SSE stream client-side and renders the activity feed live for each question
+    - Verified end-to-end: "Should I be worried about my NVDA position?" streamed `task_status(running)` → `llm_thinking` → 3x paired `tool_call`/`tool_result` (portfolio position, quote, news) → `final_message` → `task_status(done)`; all rows landed correctly in `tasks`/`events`/`messages`
 
 ### Phase 5 — Dashboard + Polish
-17. `/` dashboard — portfolio P&L, sector snapshot, morning briefing card
-18. `/portfolio` — add/edit positions and watchlist
-19. `/briefings` — saved briefings archive
-20. Deploy to Vercel
+18. `/` dashboard — portfolio P&L, sector snapshot, morning briefing card
+19. `/portfolio` — add/edit positions and watchlist
+20. `/briefings` — saved briefings archive
+21. Deploy to Vercel
