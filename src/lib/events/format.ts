@@ -62,6 +62,10 @@ export function summarizeToolResult(tool: string, data: any, isError: boolean): 
       return `Revenue ${data.revenue}, EPS ${data.eps}`
     case 'get_peers':
       return `Peers: ${data.join(', ')}`
+    case 'search_filings':
+      return `${data.matches?.length ?? 0} filing excerpt(s) — top match ${(
+        (data.matches?.[0]?.similarity ?? 0) * 100
+      ).toFixed(0)}% (${data.matches?.[0]?.section ?? 'n/a'})`
     default:
       return JSON.stringify(data).slice(0, 200)
   }

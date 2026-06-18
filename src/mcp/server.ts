@@ -20,6 +20,7 @@ import { getInsiderTradesData } from '../lib/data/insider-trades'
 import { searchNewsData } from '../lib/data/news-search'
 import { getCompanyFinancialsData } from '../lib/data/company-financials'
 import { getPeersData } from '../lib/data/peers'
+import { searchFilingsData } from '../lib/data/filings-search'
 
 function ok(data: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] }
@@ -183,6 +184,28 @@ server.registerTool(
   async ({ ticker }) => {
     try {
       return ok(await getPeersData(ticker))
+    } catch (e) {
+      return err(e)
+    }
+  }
+)
+
+server.registerTool(
+  'search_filings',
+  {
+    description:
+      'Semantic search over the company\'s SEC filings (e.g. 10-K Risk Factors) to answer ' +
+      'qualitative questions about what management discloses — risks, competition, regulatory ' +
+      'exposure, strategy. Use this for "what does the company say about X" questions that ' +
+      'numeric tools cannot answer. Returns the most relevant filing excerpts with citations.',
+    inputSchema: {
+      ticker: z.string().describe('Stock ticker symbol, e.g. NVDA'),
+      query: z.string().describe('What to look for, e.g. "China export control risk"'),
+    },
+  },
+  async ({ ticker, query }) => {
+    try {
+      return ok(await searchFilingsData(ticker, query))
     } catch (e) {
       return err(e)
     }

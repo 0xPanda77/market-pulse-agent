@@ -13,6 +13,7 @@ type FeedItem =
       args: unknown
       result?: { summary: string; raw: unknown; isError?: boolean }
     }
+  | { kind: 'agent'; id: number; role: string; text: string }
   | { kind: 'final'; id: number; text: string }
 
 function buildFeed(events: ActivityEvent[]): { items: FeedItem[]; status: 'running' | 'done' | 'error' } {
@@ -51,6 +52,9 @@ function buildFeed(events: ActivityEvent[]): { items: FeedItem[]; status: 'runni
         }
         break
       }
+      case 'agent_message':
+        items.push({ kind: 'agent', id: event.id, role: event.payload.role, text: event.payload.text })
+        break
       case 'final_message':
         items.push({ kind: 'final', id: event.id, text: event.payload.text })
         break
@@ -140,6 +144,16 @@ export function ActivityFeed({ events }: { events: ActivityEvent[] }) {
           }
           if (item.kind === 'tool') {
             return <ToolBlock key={item.id} item={item} />
+          }
+          if (item.kind === 'agent') {
+            return (
+              <div key={item.id} className="rounded-sm border border-border bg-bg/40 p-3">
+                <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-accent">
+                  {item.role}
+                </div>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-text-muted">{item.text}</p>
+              </div>
+            )
           }
           return (
             <p

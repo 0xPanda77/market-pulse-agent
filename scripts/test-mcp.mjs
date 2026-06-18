@@ -25,6 +25,7 @@ const calls = [
   { name: 'get_insider_trades', args: { ticker: 'NVDA' } },
   { name: 'search_news', args: { query: 'fed' } },
   { name: 'get_peers', args: { ticker: 'NVDA' } },
+  { name: 'search_filings', args: { ticker: 'NVDA', query: 'China export control risk' } },
   // Skipped by default — Alpha Vantage is capped at 25 req/day across the project.
   // { name: 'get_company_financials', args: { ticker: 'NVDA' } },
 ]

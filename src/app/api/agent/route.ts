@@ -1,14 +1,10 @@
-import path from 'node:path'
-import { createGroq } from '@ai-sdk/groq'
-import { streamText, stepCountIs, type ToolSet } from 'ai'
-import { createMCPClient } from '@ai-sdk/mcp'
-import { Experimental_StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio'
+import { streamText, stepCountIs } from 'ai'
+import { getTools } from '@/lib/tools'
 import { createTask, updateTaskStatus, insertEvent, insertMessages } from '@/lib/db-tasks'
 import { parseToolOutput, thinkingLabelForTool, summarizeToolResult } from '@/lib/events/format'
+import { groq, MODELS, planRetry, noteLlmCall, noteLlmRetry } from '@/lib/llm'
 
-const groq = createGroq({
-  apiKey: process.env.GROQ_API_KEY,
-})
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 const SYSTEM = `You are a stock research assistant with access to real market data tools,
 including the user's own portfolio positions and watchlist.
@@ -56,8 +52,15 @@ Playbooks — use these to decide which tools to call and how to reason about a 
    - For peer comparisons: get_peers(X), then get_stock_quote + get_company_financials for each peer
    - Judgment: compare valuation multiples directly against peers/sector — don't just list numbers.
 
+6. Qualitative / disclosure questions ("what does the company say about X", "what are the
+   risks around China / regulation / competition / supply chain", "what does management disclose")
+   - search_filings(ticker, query) — semantic search over the company's SEC filings (10-K Risk
+     Factors). Numeric tools cannot answer these; this retrieves what management actually wrote.
+   - Quote/paraphrase the retrieved excerpts and cite the filing (source + filing date). Do not
+     invent disclosures — only use what search_filings returns.
+
 If a question doesn't match a playbook, default to: position/quote first, then news/sector/macro
-context, then fundamentals if needed.`
+context, then fundamentals if needed. For "what do they say about X" questions, use search_filings.`
 
 // Extract a readable message from thrown values that may not be Error
 // instances — e.g. Groq's API returns plain `{ message, type }` objects for
@@ -73,45 +76,6 @@ function errorMessage(error: unknown): string {
     return (error as { message: string }).message
   }
   return JSON.stringify(error)
-}
-
-declare global {
-  var mcpClientPromise: ReturnType<typeof createMCPClient> | undefined
-}
-
-// Reuse one long-lived MCP client (and its subprocess) across requests
-function getMcpClient() {
-  if (!global.mcpClientPromise) {
-    global.mcpClientPromise = createMCPClient({
-      transport: new Experimental_StdioMCPTransport({
-        command: process.execPath,
-        args: [
-          path.join(process.cwd(), 'node_modules/tsx/dist/cli.mjs'),
-          path.join(process.cwd(), 'src/mcp/server.ts'),
-        ],
-      }),
-    })
-  }
-  return global.mcpClientPromise
-}
-
-// Some models emit `arguments: null` for tools with an empty input schema
-// (e.g. get_watchlist). The MCP spec requires `params.arguments` to be a
-// record when present, so coerce null/undefined input to {} before it
-// reaches the MCP client's callTool().
-function withDefaultArguments(tools: ToolSet): ToolSet {
-  return Object.fromEntries(
-    Object.entries(tools).map(([name, t]) => [
-      name,
-      t.execute
-        ? {
-            ...t,
-            execute: (input: unknown, options: Parameters<NonNullable<typeof t.execute>>[1]) =>
-              t.execute!(input ?? {}, options),
-          }
-        : t,
-    ])
-  )
 }
 
 export async function POST(req: Request) {
@@ -143,63 +107,96 @@ export async function POST(req: Request) {
         await send('task_status', { status: 'running' })
         await send('llm_thinking', { label: 'Planning research approach...' })
 
-        const mcpClient = await getMcpClient()
-        const tools = withDefaultArguments(await mcpClient.tools())
+        const tools = getTools()
 
-        const result = streamText({
-          model: groq('llama-3.3-70b-versatile'),
-          system: SYSTEM,
-          prompt: question,
-          tools,
-          stopWhen: stepCountIs(15),
-        })
-
+        // Quota-aware retry: the Groq "Failed to call a function" glitch reliably
+        // strikes at the first step, before any tool-call/text reaches the client.
+        // We may safely re-run the whole stream ONLY while nothing has been emitted
+        // yet; once content has streamed out, an error propagates (no duplicates,
+        // no wasted second generation). Attempts are capped to protect daily quota.
+        const maxAttempts = 3
         let finalText = ''
-        let totalToolCalls = 0
-        let synthesisLabelSent = false
+        let responseMessages: Array<{ role: string; content: unknown }> = []
 
-        for await (const part of result.fullStream) {
-          switch (part.type) {
-            case 'tool-call':
-              totalToolCalls++
-              await send('llm_thinking', { label: thinkingLabelForTool(part.toolName) })
-              await send('tool_call', {
-                toolCallId: part.toolCallId,
-                tool: part.toolName,
-                args: part.input,
-              })
-              break
-            case 'tool-result': {
-              const { data, isError } = parseToolOutput(part.output)
-              await send('tool_result', {
-                toolCallId: part.toolCallId,
-                tool: part.toolName,
-                summary: summarizeToolResult(part.toolName, data, isError),
-                raw: data,
-              })
-              break
-            }
-            case 'tool-error': {
-              await send('tool_result', {
-                toolCallId: part.toolCallId,
-                tool: part.toolName,
-                summary: 'Tool call failed',
-                raw: part.error instanceof Error ? part.error.message : part.error,
-                isError: true,
-              })
-              break
-            }
-            case 'text-delta':
-              if (!synthesisLabelSent) {
-                synthesisLabelSent = true
-                await send('llm_thinking', {
-                  label: totalToolCalls > 0 ? 'Synthesising analysis...' : 'Thinking...',
-                })
+        for (let attempt = 1; ; attempt++) {
+          noteLlmCall()
+          let emittedContent = false
+          try {
+            const result = streamText({
+              model: groq(MODELS.SMART),
+              system: SYSTEM,
+              prompt: question,
+              tools,
+              stopWhen: stepCountIs(15),
+            })
+
+            finalText = ''
+            let totalToolCalls = 0
+            let synthesisLabelSent = false
+
+            for await (const part of result.fullStream) {
+              switch (part.type) {
+                case 'tool-call':
+                  emittedContent = true
+                  totalToolCalls++
+                  await send('llm_thinking', { label: thinkingLabelForTool(part.toolName) })
+                  await send('tool_call', {
+                    toolCallId: part.toolCallId,
+                    tool: part.toolName,
+                    args: part.input,
+                  })
+                  break
+                case 'tool-result': {
+                  emittedContent = true
+                  const { data, isError } = parseToolOutput(part.output)
+                  await send('tool_result', {
+                    toolCallId: part.toolCallId,
+                    tool: part.toolName,
+                    summary: summarizeToolResult(part.toolName, data, isError),
+                    raw: data,
+                  })
+                  break
+                }
+                case 'tool-error': {
+                  emittedContent = true
+                  await send('tool_result', {
+                    toolCallId: part.toolCallId,
+                    tool: part.toolName,
+                    summary: 'Tool call failed',
+                    raw: part.error instanceof Error ? part.error.message : part.error,
+                    isError: true,
+                  })
+                  break
+                }
+                case 'text-delta':
+                  emittedContent = true
+                  if (!synthesisLabelSent) {
+                    synthesisLabelSent = true
+                    await send('llm_thinking', {
+                      label: totalToolCalls > 0 ? 'Synthesising analysis...' : 'Thinking...',
+                    })
+                  }
+                  finalText += part.text
+                  break
+                case 'error':
+                  // Throw the raw provider error so the retry classifier can read
+                  // its status code / body (a wrapped Error would lose them).
+                  throw part.error
               }
-              finalText += part.text
-              break
-            case 'error':
-              throw new Error(errorMessage(part.error))
+            }
+
+            const response = await result.response
+            responseMessages = response.messages.map(m => ({ role: m.role, content: m.content }))
+            break // success — leave the retry loop
+          } catch (err) {
+            const plan = emittedContent
+              ? { retry: false, waitMs: 0, reason: 'content-already-streamed' }
+              : planRetry(err, attempt, { maxAttempts, label: 'agent' })
+            if (!plan.retry) throw err
+            noteLlmRetry()
+            console.warn(`[llm:agent] transient failure (${plan.reason}); retrying after attempt ${attempt}, waiting ${Math.round(plan.waitMs)}ms`)
+            await send('llm_thinking', { label: 'Transient model hiccup — retrying...' })
+            await sleep(plan.waitMs)
           }
         }
 
@@ -207,11 +204,7 @@ export async function POST(req: Request) {
         await send('task_status', { status: 'done' })
         await updateTaskStatus(taskId, 'done')
 
-        const response = await result.response
-        await insertMessages(taskId, [
-          { role: 'user', content: question },
-          ...response.messages.map(m => ({ role: m.role, content: m.content })),
-        ])
+        await insertMessages(taskId, [{ role: 'user', content: question }, ...responseMessages])
       } catch (error) {
         console.error('AGENT route error:', error)
         const message = errorMessage(error)

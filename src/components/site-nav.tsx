@@ -3,10 +3,11 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+// Research / Firm / Portfolio pages still exist but are hidden from nav while the
+// product is scoped to the autonomous NVDA trader.
 const LINKS = [
   { href: '/', label: 'Dashboard' },
-  { href: '/research', label: 'Research' },
-  { href: '/portfolio', label: 'Portfolio' },
+  { href: '/activity', label: 'Activity' },
 ]
 
 export function SiteNav() {
